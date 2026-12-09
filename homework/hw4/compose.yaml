@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sre
+      POSTGRES_PASSWORD: sre
+      POSTGRES_DB: store
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ../hw3/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ../hw3/db/apply-inventory-migration.psql:/checks/apply-inventory-migration.psql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "sre", "-d", "store"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+
+  payment:
+    image: sre-hw4-drill-payment:local
+    build: ../hw3/payment
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    image: sre-hw4-drill-backend:local
+    build: ../hw3/backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      payment:
+        condition: service_started
+    ports:
+      - "127.0.0.1::8081"

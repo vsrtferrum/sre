@@ -1,0 +1,14 @@
+-- Запуск: psql -X -v migration=change.sql -f apply-inventory-migration.psql
+-- Файл миграции должен поддерживать транзакции и не завершать их самостоятельно.
+\set ON_ERROR_STOP on
+BEGIN;
+SET LOCAL lock_timeout = '2s';
+\i :migration
+
+-- Планируем INSERT, который checkout выполняет в Store.ReserveStock.
+-- Без ANALYZE PostgreSQL проверяет имена и типы, не создавая движений склада.
+EXPLAIN (COSTS OFF)
+INSERT INTO stock_movements (product_id, qty_delta, before_stock, after_stock, reason, request_id)
+VALUES (1, -1, 1, 0, 'reserve', 'schema-check');
+
+COMMIT;
